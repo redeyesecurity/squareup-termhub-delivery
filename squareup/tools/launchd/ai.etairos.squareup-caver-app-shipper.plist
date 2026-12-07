@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Ships SquareUP's application log (squareup:app) into Caver squareup_ops
+       every 5 minutes. Beside the event shipper on .133. Installed by
+       scripts/install-shipper.sh; the source of truth is this file in the repo.
+
+       WHY THIS EXISTS (#205). scripts/caver-app-shipper.mjs was written for
+       SQ-485 and then nothing ever ran it: no launchd job matched it and no
+       state file was ever written, so its cursor was still 0 and not one
+       app_logs row had reached the lake. It is a careful script, which is part
+       of why it went unnoticed for so long: there was nothing failing to read.
+       Its own stall alarm could not catch it either, because a shipper that
+       never starts never evaluates the alarm.
+
+       NO `cd`, AND AN ABSOLUTE SCRIPT PATH, both deliberate (#353). The event
+       shipper's job has been exiting 1 since 2026-10-05 with "EINTR:
+       interrupted system call, uv_cwd" raised from resolveMainPath: node asks
+       for the cwd to resolve a relative main path, and on a loaded box that
+       call can be interrupted, so the script never starts. path.resolve()
+       skips process.cwd() entirely when the path it is given is already
+       absolute, so the failure has nothing to interrupt. WorkingDirectory does
+       the chdir launchd's own way, before node, for the secrets CLI's benefit rather
+       than node's.
+       SYNC FIRST, AND `;` NOT `&&` (SQ-1737, #381). This clone is what runs, and
+       nothing used to pull it: it sat 62 commits behind main and #361 never ran.
+       scripts/sync-clone.sh fast-forwards it first (ff-only, main only, clean tree
+       only, npm ci when the lockfile moved) and always exits 0, so a sync that
+       cannot happen never stops the shipper.
+       A DEPLOY CLONE OUTSIDE ~/Documents (SQ-1737, #383). macOS refuses a
+       launchd-spawned /bin/bash read access under ~/Documents ("Operation not
+       permitted" opening scripts/sync-clone.sh, the getcwd warnings of SQ-1598),
+       so the job runs from ~/.local/share/redeye/redeye_squareup, a clone that
+       scripts/install-shipper.sh creates and that sync-clone.sh keeps on main.
+       The ~/Documents checkout is for people; nothing scheduled runs from it. -->
+  <key>Label</key><string>ai.etairos.squareup-caver-app-shipper</string>
+  <key>WorkingDirectory</key><string>/Users/mattlucas/.local/share/redeye/redeye_squareup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>/Users/mattlucas/.local/share/openbao/secrets run ai-context --include GH_REDEYE_GIT_FINEGRAINED -- bash /Users/mattlucas/.local/share/redeye/redeye_squareup/scripts/sync-clone.sh; /Users/mattlucas/.local/share/openbao/secrets run redeye_squareup -- node /Users/mattlucas/.local/share/redeye/redeye_squareup/scripts/caver-app-shipper.mjs</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/tmp/squareup-caver-app-shipper.out</string>
+  <key>StandardErrorPath</key><string>/tmp/squareup-caver-app-shipper.err</string>
+</dict>
+</plist>

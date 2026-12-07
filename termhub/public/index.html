@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Etairos TermHub</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css" />
+<style>
+  :root{ --bg:#0a1322; --bg2:#0d1b2a; --line:rgba(150,170,205,.14); --ink:#e7eefb; --muted:#9aa7bd; --gold:#e1b759; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:radial-gradient(120% 90% at 50% -10%,rgba(56,122,246,.10),transparent 55%),var(--bg);
+    color:var(--ink);font:14px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;
+    height:100vh;height:100dvh;overflow:hidden}
+  header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);
+    background:rgba(8,14,26,.85);backdrop-filter:blur(12px);
+    position:sticky;top:0;z-index:5;flex:0 0 auto}
+  .brand{font-weight:700;letter-spacing:.02em}.brand b{color:var(--gold)}
+  .tabs{display:flex;gap:6px;overflow-x:auto;flex:1}
+  .tab{display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;
+    background:rgba(255,255,255,.03);color:var(--muted);cursor:pointer;white-space:nowrap;font-size:13px}
+  .tab.active{color:var(--ink);border-color:rgba(225,183,89,.5);background:rgba(225,183,89,.10)}
+  .tab .dot{width:7px;height:7px;border-radius:9px;background:#4ade80}
+  .tab .dot.exited{background:#fb7185}
+  .tab .x{opacity:.6}.tab .x:hover{opacity:1;color:#fb7185}
+  button{font:inherit;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
+  button.gold{background:linear-gradient(135deg,#f0d089,var(--gold),#bf9334);color:#0a1322;border:0;font-weight:600}
+  button:active{transform:translateY(1px)}
+  #stage{flex:1;position:relative;min-height:0}
+  .pane{position:absolute;inset:0;display:none;flex-direction:column}
+  .pane.active{display:flex}
+  .termwrap{flex:1;min-height:0;padding:8px 10px}
+  .term{height:100%}
+  .composer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:rgba(8,14,26,.6)}
+  .composer input{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);outline:none}
+  .composer input:focus{border-color:rgba(225,183,89,.5)}
+  .empty{display:grid;place-items:center;height:100%;color:var(--muted);text-align:center}
+  #gate{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:10}
+  #gate .card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:28px;max-width:380px;width:90%}
+  #gate input{width:100%;margin:14px 0;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--ink)}
+  .muted{color:var(--muted);font-size:12px}
+  /* mobile: keep the tab bar persistent + give tabs room */
+  @media (max-width:640px){
+    header{gap:8px;padding:8px 10px}
+    header .brand{display:none}            /* free up width for tabs on phones */
+    .tab{padding:6px 10px}
+    #newBtn{padding:7px 10px;white-space:nowrap}
+    .termwrap{padding:6px 6px}
+    .composer{padding:8px}
+  }
+</style>
+</head>
+<body>
+  <div id="gate">
+    <div class="card">
+      <div class="brand" style="font-size:18px;margin-bottom:6px">Etairos <b>TermHub</b></div>
+      <div class="muted">Paste the hub token (printed in the server console).</div>
+      <input id="tokenInput" type="password" placeholder="token" autocomplete="off" />
+      <button class="gold" id="tokenBtn" style="width:100%">Connect</button>
+    </div>
+  </div>
+
+  <header>
+    <span class="brand">Etairos <b>TermHub</b></span>
+    <div class="tabs" id="tabs"></div>
+    <button class="gold" id="newBtn">+ New shell</button>
+  </header>
+  <div id="stage">
+    <div class="empty" id="empty">No sessions. Hit <b style="color:var(--gold);margin:0 4px">+ New shell</b> to spin one up.</div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

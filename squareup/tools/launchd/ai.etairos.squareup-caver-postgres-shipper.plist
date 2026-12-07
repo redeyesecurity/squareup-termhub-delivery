@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Ships Postgres's own log from the Supabase side (squareup:postgres) into
+       Caver squareup_ops every 5 minutes, beside the event and app shippers.
+       Installed by scripts/install-shipper.sh; the source of truth is this file.
+
+       THE TOKEN IS BORROWED, NOT COPIED (#352, Matt 2026-11-12). The Supabase
+       Management API needs a personal access token. The working one is the
+       account-wide SUPABASE_ACCESS_TOKEN in OpenBao ai-context, and copying it
+       into redeye_squareup would widen who can read it. So the outer
+       `secrets run ai-context` exports it for this one process, and the inner
+       bash renames it to the SQUAREUP_SUPABASE_ACCESS_TOKEN the script reads.
+       The `$` is single-quoted so the outer login shell does not expand it;
+       the value never reaches argv, a file or a log.
+
+       Same shape as the sibling shippers otherwise: sync the deploy clone first
+       (`;` not `&&`, so a failed sync never stops the shipper), an absolute
+       script path (#353), and the deploy clone outside ~/Documents (SQ-1737). -->
+  <key>Label</key><string>ai.etairos.squareup-caver-postgres-shipper</string>
+  <key>WorkingDirectory</key><string>/Users/mattlucas/.local/share/redeye/redeye_squareup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>/Users/mattlucas/.local/share/openbao/secrets run ai-context --include GH_REDEYE_GIT_FINEGRAINED -- bash /Users/mattlucas/.local/share/redeye/redeye_squareup/scripts/sync-clone.sh; /Users/mattlucas/.local/share/openbao/secrets run ai-context --include SUPABASE_ACCESS_TOKEN -- /Users/mattlucas/.local/share/openbao/secrets run redeye_squareup -- bash -c 'SQUAREUP_SUPABASE_ACCESS_TOKEN="$SUPABASE_ACCESS_TOKEN" exec node /Users/mattlucas/.local/share/redeye/redeye_squareup/scripts/caver-postgres-shipper.mjs'</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/tmp/squareup-caver-postgres-shipper.out</string>
+  <key>StandardErrorPath</key><string>/tmp/squareup-caver-postgres-shipper.err</string>
+</dict>
+</plist>

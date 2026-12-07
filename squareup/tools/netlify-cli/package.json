@@ -1,0 +1,17 @@
+{
+  "name": "squareup-deploy-netlify-cli",
+  "private": true,
+  "description": "Pinned netlify-cli for scripts/deploy-local.sh (SQ-1815). Its own lockfile gives the deploy tool integrity hashes without adding it to the app's dependency tree. Bump deliberately: change the version, run npm install --package-lock-only here, review the lockfile diff.",
+  "dependencies": {
+    "netlify-cli": "27.23.0"
+  },
+  "overrides": {
+    "tar": "^8.1.1",
+    "cross-spawn": "^7.1.2",
+    "ws": "^8.23.1",
+    "http-proxy-middleware": "^3.0.11",
+    "minimatch": "^11.0.10",
+    "glob": "^14.0.7",
+    "readdir-glob": "^3.0.0"
+  }
+}

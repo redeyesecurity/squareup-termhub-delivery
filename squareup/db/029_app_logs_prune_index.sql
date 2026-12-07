@@ -1,0 +1,25 @@
+-- SQ / issue #223: the app-logs retention prune took the site down, and this is
+-- the half of the fix that lives in the schema.
+--
+-- WHAT 023 DECIDED, AND WHERE IT BROKE. db/023 added `wrote_at` and said, in as
+-- many words, "No index": the only reader it foresaw was a bounded horizon
+-- lookup (`where wrote_at <= $1 order by id desc limit 1`), which rides the `id`
+-- primary key, and an index on a high-write log table is a second write on
+-- every insert. That reasoning was sound for the reader it named. It missed the
+-- other reader: the retention delete, `where wrote_at < now() - interval '14
+-- days'`, is an UNBOUNDED range, so with no index it is a sequential scan of the
+-- whole table on every run. At 350k rows / 149 MB, fired once per serverless
+-- cold start (the in-memory throttle resets on each), many concurrent full-table
+-- scans pinned the free-tier CPU until nothing finished and the pooler saturated.
+--
+-- THE TRADE, STATED. This index costs one more write per insert. At this table's
+-- volume that is negligible, and the alternative it replaces is a full-table
+-- scan per prune that measurably took the service offline. If write cost ever
+-- matters more than prune cost, the move is a partial index or a cursor prune on
+-- `id`, not going back to no index.
+--
+-- Idempotent: this was applied to production as break-glass relief during the
+-- incident, so `if not exists` makes the migration a no-op there and real
+-- everywhere else.
+create index if not exists app_logs_wrote_at_idx
+  on squareup.app_logs using btree (wrote_at);

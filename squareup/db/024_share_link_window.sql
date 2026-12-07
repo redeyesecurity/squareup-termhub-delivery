@@ -1,0 +1,24 @@
+-- A share link's window has an upper end as well as a lower one (SQ-122).
+--
+-- Matt: "when i share a chat room link it should have option of just a
+-- historical, but also should continue showing the read only view live chat
+-- flow". Until now every link was the second of those, and there was no way to
+-- hand somebody a record: whatever the room said tomorrow, the link said too.
+--
+--   min_seq  the floor, already here since 004. The link never reads below it.
+--   max_seq  the ceiling, and the whole of the new choice:
+--              null  live. Keeps streaming as the room moves, still no posting.
+--              n     frozen at message n. Everything up to the moment the link
+--                    was minted and nothing after, forever.
+--
+-- The mode is DERIVED from the ceiling rather than stored beside it, because two
+-- columns for one fact drift, and a link that says "frozen" while reading live
+-- messages is the failure that matters here.
+--
+-- Existing links stay null, which is exactly what they have been doing. Freezing
+-- them retroactively would silently cut off a view somebody is already watching.
+--
+-- Like min_seq this is a message id by VALUE, not by foreign key. If chat ids
+-- are ever renumbered again the way db/013 renumbered them, max_seq has to be
+-- remapped through the same table alongside min_seq and chat_room_members.
+alter table squareup.chat_share_links add column if not exists max_seq bigint;

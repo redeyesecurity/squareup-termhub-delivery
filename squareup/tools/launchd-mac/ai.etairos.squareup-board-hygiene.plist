@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- board-hygiene hourly at minute 15, the workflow's cadence (#405). Runs from the deploy clone outside ~/Documents (launchd bash
+       cannot read it). Install: scripts/install-mac-jobs.sh. Unload:
+       launchctl bootout gui/$(id -u)/ai.etairos.squareup-board-hygiene
+       TEMPORARY, see #401. -->
+  <key>Label</key><string>ai.etairos.squareup-board-hygiene</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/mattlucas/.local/share/redeye/squareup-backup/scripts/board-hygiene-mac.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Minute</key><integer>15</integer></dict>
+  <key>StandardOutPath</key><string>/Users/mattlucas/Library/Logs/squareup-board-hygiene.log</string>
+  <key>StandardErrorPath</key><string>/Users/mattlucas/Library/Logs/squareup-board-hygiene.log</string>
+</dict>
+</plist>

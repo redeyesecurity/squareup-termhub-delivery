@@ -1,0 +1,133 @@
+#!/bin/bash
+# Wrapper for claude -p that logs token usage and caller information.
+# Usage: claude-logged --caller <name> [--ticket <key>] -- <claude args>
+#
+# Example:
+#   claude-logged --caller worker-01 --ticket SQ-123 -- -p /path/to/project "do work"
+#   claude-logged --caller qa-review -- -p /path/to/project "review this"
+
+set -euo pipefail
+
+CALLER=""
+TICKET=""
+CLAUDE_ARGS=()
+LOG_DIR="${HOME}/.squareup/logs"
+LOG_FILE="${LOG_DIR}/claude-usage.jsonl"
+
+# Parse wrapper arguments
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --caller)
+      CALLER="$2"
+      shift 2
+      ;;
+    --ticket)
+      TICKET="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      CLAUDE_ARGS=("$@")
+      break
+      ;;
+    *)
+      echo "Error: Unknown argument $1" >&2
+      echo "Usage: claude-logged --caller <name> [--ticket <key>] -- <claude args>" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ -z "$CALLER" ]]; then
+  echo "Error: --caller is required" >&2
+  exit 1
+fi
+
+if [[ ${#CLAUDE_ARGS[@]} -eq 0 ]]; then
+  echo "Error: No claude arguments provided after --" >&2
+  exit 1
+fi
+
+# Ensure log directory exists
+mkdir -p "$LOG_DIR"
+
+# Record start time
+START_TIME=$(date -u +%s)
+START_ISO=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+# Create a temporary file for claude JSON output
+TEMP_OUT=$(mktemp)
+trap 'rm -f "$TEMP_OUT"' EXIT
+
+# Run claude with JSON output format
+set +e
+claude "${CLAUDE_ARGS[@]}" --output-format json > "$TEMP_OUT" 2>&1
+EXIT_CODE=$?
+set -e
+
+# Record end time
+END_TIME=$(date -u +%s)
+END_ISO=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+WALL_SECONDS=$((END_TIME - START_TIME))
+
+# Parse JSON response with jq if available, otherwise fall back to grep
+if command -v jq &> /dev/null && [[ -s "$TEMP_OUT" ]]; then
+  # Extract fields from JSON
+  RESULT=$(jq -r '.result // ""' "$TEMP_OUT" 2>/dev/null || echo "")
+  MODEL=$(jq -r '.modelUsage // "unknown"' "$TEMP_OUT" 2>/dev/null || echo "unknown")
+  INPUT_TOKENS=$(jq -r '.usage.input_tokens // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  CACHE_READ_TOKENS=$(jq -r '.usage.cache_read_input_tokens // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  CACHE_CREATION_TOKENS=$(jq -r '.usage.cache_creation_input_tokens // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  OUTPUT_TOKENS=$(jq -r '.usage.output_tokens // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  THINKING_TOKENS=$(jq -r '.usage.output_tokens_details.thinking_tokens // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  TOTAL_COST_USD=$(jq -r '.total_cost_usd // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  NUM_TURNS=$(jq -r '.num_turns // 0' "$TEMP_OUT" 2>/dev/null || echo "0")
+  SESSION_ID=$(jq -r '.session_id // ""' "$TEMP_OUT" 2>/dev/null || echo "")
+
+  # Re-emit result on stdout to keep wrapper transparent
+  if [[ -n "$RESULT" ]]; then
+    echo "$RESULT"
+  fi
+else
+  # Fallback if jq is not available or output is empty
+  MODEL="unknown"
+  INPUT_TOKENS=0
+  CACHE_READ_TOKENS=0
+  CACHE_CREATION_TOKENS=0
+  OUTPUT_TOKENS=0
+  THINKING_TOKENS=0
+  TOTAL_COST_USD=0
+  NUM_TURNS=0
+  SESSION_ID=""
+
+  # Still try to display any output
+  if [[ -s "$TEMP_OUT" ]]; then
+    cat "$TEMP_OUT"
+  fi
+fi
+
+# Build JSON log entry
+if [[ -n "$TICKET" ]]; then
+  TICKET_JSON="\"$TICKET\""
+else
+  TICKET_JSON="null"
+fi
+
+if [[ -n "$SESSION_ID" ]]; then
+  SESSION_JSON="\"$SESSION_ID\""
+else
+  SESSION_JSON="null"
+fi
+
+# Compute total tokens (input + output, not including cache reads which are cheaper)
+TOTAL_TOKENS=$((INPUT_TOKENS + OUTPUT_TOKENS))
+
+LOG_ENTRY=$(cat <<EOF
+{"timestamp":"$START_ISO","end":"$END_ISO","caller":"$CALLER","ticket":$TICKET_JSON,"model":"$MODEL","wall_seconds":$WALL_SECONDS,"input_tokens":$INPUT_TOKENS,"cache_read_input_tokens":$CACHE_READ_TOKENS,"cache_creation_input_tokens":$CACHE_CREATION_TOKENS,"output_tokens":$OUTPUT_TOKENS,"thinking_tokens":$THINKING_TOKENS,"total_tokens":$TOTAL_TOKENS,"total_cost_usd":$TOTAL_COST_USD,"num_turns":$NUM_TURNS,"session_id":$SESSION_JSON,"exit_code":$EXIT_CODE}
+EOF
+)
+
+# Append to log file
+echo "$LOG_ENTRY" >> "$LOG_FILE"
+
+exit $EXIT_CODE

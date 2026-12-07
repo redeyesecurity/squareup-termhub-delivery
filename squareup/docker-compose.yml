@@ -1,0 +1,305 @@
+# SquareUP self-host (SQ-994): the app plus its own Postgres, beside your Caver.
+# Ungated: no license. Set a real session secret and admin password before use.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: squareup
+      POSTGRES_PASSWORD: ${SQUAREUP_DB_PASSWORD:-change-me-in-env}
+      POSTGRES_DB: squareup
+    volumes:
+      - squareup-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U squareup -d squareup"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # sslmode=disable: a plain Postgres container speaks cleartext on a private
+      # network. The hosted deployment omits sslmode and keeps its strict CA pin.
+      SQUAREUP_DATABASE_URL: postgres://squareup:${SQUAREUP_DB_PASSWORD:-change-me-in-env}@db:5432/squareup?sslmode=disable
+      SQUAREUP_MIGRATION_URL: postgres://squareup:${SQUAREUP_DB_PASSWORD:-change-me-in-env}@db:5432/squareup?sslmode=disable
+      SQUAREUP_SESSION_SECRET: ${SQUAREUP_SESSION_SECRET:?set a long random SQUAREUP_SESSION_SECRET}
+      SQUAREUP_PUBLIC_URL: ${SQUAREUP_PUBLIC_URL:-https://${SQUAREUP_HOST:-localhost}}
+      # Certificate subject. The first start mints a self-signed pair for it into
+      # the squareup-tls volume; a real cert.pem/key.pem dropped there is used.
+      SQUAREUP_HOST: ${SQUAREUP_HOST:-localhost}
+      # One long-running process owning its own Postgres: the hosted default of 1
+      # (sized for many serverless instances sharing a pooler cap) would
+      # serialize every request here.
+      SQUAREUP_DB_POOL_MAX: ${SQUAREUP_DB_POOL_MAX:-10}
+      # First-run admin. Never resets an existing password.
+      SQUAREUP_ADMIN_HANDLE: ${SQUAREUP_ADMIN_HANDLE:-admin}
+      SQUAREUP_ADMIN_PASSWORD: ${SQUAREUP_ADMIN_PASSWORD:?set SQUAREUP_ADMIN_PASSWORD for the first run}
+      SQUAREUP_ADMIN_NAME: ${SQUAREUP_ADMIN_NAME:-Administrator}
+      # Caver alerts in (SQ-992). Every receiver fails closed until its secret is
+      # set, so these are optional here and empty means "off". The room is where a
+      # detection posts; the project is where a high/critical one opens a case.
+      SQUAREUP_CAVER_WEBHOOK_SECRET: ${SQUAREUP_CAVER_WEBHOOK_SECRET:-}
+      SQUAREUP_CAVER_SOC_ROOM: ${SQUAREUP_CAVER_SOC_ROOM:-main}
+      SQUAREUP_CAVER_CASE_PROJECT: ${SQUAREUP_CAVER_CASE_PROJECT:-}
+      SQUAREUP_GITHUB_WEBHOOK_SECRET: ${SQUAREUP_GITHUB_WEBHOOK_SECRET:-}
+      SQUAREUP_FORGEJO_WEBHOOK_SECRET: ${SQUAREUP_FORGEJO_WEBHOOK_SECRET:-}
+      # SquareUP acting on Caver (#245): a case moving to Done closes its notable
+      # through Caver's case-tool API. Inert until all three are set. The key is
+      # a Caver key with the case_tool role. The CA is Caver's gateway cert, as
+      # one-line base64 (a .env cannot carry a multi-line PEM).
+      SQUAREUP_CAVER_API_URL: ${SQUAREUP_CAVER_API_URL:-}
+      SQUAREUP_CAVER_API_KEY: ${SQUAREUP_CAVER_API_KEY:-}
+      SQUAREUP_CAVER_SYNC_ENABLED: ${SQUAREUP_CAVER_SYNC_ENABLED:-}
+      CAVER_GATEWAY_CA_PEM_B64: ${CAVER_GATEWAY_CA_PEM_B64:-}
+      # Dispatch (#443): off unless enabled AND base URL AND model are set.
+      # The token is the endpoint's bearer; it never reaches the browser.
+      SQUAREUP_DISPATCH_ENABLED: ${SQUAREUP_DISPATCH_ENABLED:-}
+      SQUAREUP_DISPATCH_BASE_URL: ${SQUAREUP_DISPATCH_BASE_URL:-}
+      SQUAREUP_DISPATCH_MODEL: ${SQUAREUP_DISPATCH_MODEL:-}
+      SQUAREUP_DISPATCH_TOKEN: ${SQUAREUP_DISPATCH_TOKEN:-}
+      SQUAREUP_DISPATCH_TIMEOUT_MS: ${SQUAREUP_DISPATCH_TIMEOUT_MS:-}
+      # Audit chain anchor (SQ-987 slice 1): the Caver object the hourly chain
+      # head is deposited under, e.g. incident:INC-1 or notable:<id>. Empty = local only.
+      SQUAREUP_AUDIT_ANCHOR_OBJECT: ${SQUAREUP_AUDIT_ANCHOR_OBJECT:-}
+      # Exports (SQ-987 slice 3, #280). A sync export is written from THIS
+      # service's own process (the POST /api/v1/exports request that asked
+      # for it); a queued one is written by the `shippers` service below.
+      # Both point at the same squareup-exports volume, explicitly, rather
+      # than relying on src/lib/exports.ts's SQUAREUP_SHIPPER_STATE-derived
+      # default to coincide across two different services: this is the one
+      # thing that MUST be the same path in both containers, so it is
+      # spelled out in both rather than left to two defaults agreeing.
+      SQUAREUP_EXPORTS_DIR: /app/exports
+      PORT: "3007"
+    # https only (#261): the app terminates TLS itself, nothing listens on http.
+    # SQUAREUP_PORT is the host port (443 unless the box keeps it, e.g. DSM).
+    ports:
+      - "${SQUAREUP_PORT:-443}:3007"
+    volumes:
+      - squareup-tls:/app/tls
+      - squareup-exports:/app/exports
+      # with-caver profile (#247): caver-ca-init writes the eval Caver's CA
+      # here once it is healthy. Always mounted (harmless, and stays empty)
+      # so a plain self-host install is unaffected; see docker-entrypoint.sh.
+      - caver-ca:/app/caver-ca:ro
+    healthcheck:
+      # No curl in this image (#261 keeps the runtime stage lean); a one-line
+      # node probe of the https listener is enough for `depends_on: condition:
+      # service_healthy` (shippers, caver-wire) with no self-signed-cert
+      # verification failure (rejectUnauthorized: false; this is a liveness
+      # probe of our own container, not a trust decision).
+      test: ["CMD-SHELL", "node -e \"require('https').get({hostname:'127.0.0.1',port:process.env.PORT||3007,path:'/',rejectUnauthorized:false},r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # Caver shippers sidecar (#247, part of SQ-994/SQ-982): ships this
+  # deployment's audit trail into the customer's own Caver, replacing the
+  # launchd job the hosted deployment uses. Runs unconditionally but idles
+  # (see scripts/self-host-shippers.mjs) until CAVER_HELD_URL, CAVER_HELD_TOKEN
+  # and SQUAREUP_KEY_CAVER_SHIPPER are all set in .env, so `docker compose up`
+  # is quiet by default. See docs/SELF-HOSTING.md "Shipping audit into Caver"
+  # for how to mint the key (it is one agent key for all three shippers).
+  shippers:
+    build: .
+    image: ${SQUAREUP_IMAGE:-squareup-self-host:local}
+    command: ["node", "scripts/self-host-shippers.mjs"]
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      # Reaches this compose's own app over the private network, not the
+      # public hostname; https only (#261), and NODE_EXTRA_CA_CERTS below is
+      # what lets a plain `fetch()` trust its self-signed cert.
+      SQUAREUP_PUBLIC_URL: https://app:3007
+      SQUAREUP_KEY_CAVER_SHIPPER: ${SQUAREUP_KEY_CAVER_SHIPPER:-}
+      CAVER_HELD_URL: ${CAVER_HELD_URL:-}
+      CAVER_HELD_TOKEN: ${CAVER_HELD_TOKEN:-}
+      CAVER_GATEWAY_CA_PEM_B64: ${CAVER_GATEWAY_CA_PEM_B64:-}
+      SQUAREUP_AUDIT_ANCHOR_OBJECT: ${SQUAREUP_AUDIT_ANCHOR_OBJECT:-}
+      # Only set these if your self-host Postgres is Supabase-hosted (not the
+      # bundled db service above); the postgres shipper is skipped without them.
+      SQUAREUP_SUPABASE_PROJECT_REF: ${SQUAREUP_SUPABASE_PROJECT_REF:-}
+      SQUAREUP_SUPABASE_ACCESS_TOKEN: ${SQUAREUP_SUPABASE_ACCESS_TOKEN:-}
+      SQUAREUP_SHIPPER_STATE: /app/state
+      SQUAREUP_SHIPPER_INTERVAL_MS: ${SQUAREUP_SHIPPER_INTERVAL_MS:-}
+      NODE_EXTRA_CA_CERTS: /app/tls/cert.pem
+      # Retention purge (SQ-987 slice 2, #274), off by default. It connects
+      # straight to Postgres (src/lib/db.ts), not through the app's API like
+      # the shippers above, so it needs the same SQUAREUP_DATABASE_URL the
+      # app service uses. See docs/SELF-HOSTING.md "Retention purge".
+      SQUAREUP_RETENTION_PURGE: ${SQUAREUP_RETENTION_PURGE:-}
+      # Queued exports (SQ-987 slice 3, #280), off by default: this connects
+      # straight to Postgres and the local filesystem, same as retention
+      # purge above, not through the app's API. See docs/SELF-HOSTING.md
+      # "Exports". SQUAREUP_EXPORTS_DIR here MUST match the `app` service's
+      # (see its own comment): a queued export written here has to be
+      # readable by the download route running in `app`.
+      SQUAREUP_EXPORTS_RUN: ${SQUAREUP_EXPORTS_RUN:-}
+      SQUAREUP_EXPORTS_DIR: /app/exports
+      SQUAREUP_DATABASE_URL: postgres://squareup:${SQUAREUP_DB_PASSWORD:-change-me-in-env}@db:5432/squareup?sslmode=disable
+    volumes:
+      - squareup-tls:/app/tls:ro
+      - squareup-shipper-state:/app/state
+      - squareup-exports:/app/exports
+    healthcheck:
+      # The loop writes a heartbeat every cycle, whether shipping or idling
+      # (scripts/self-host-shippers.mjs); stale (>3 intervals, floor 15 min)
+      # means the loop itself died, not that shipping is off.
+      test: ["CMD-SHELL", "f=/app/state/heartbeat; [ -f \"$$f\" ] && [ $$(( $$(date +%s) - $$(stat -c %Y \"$$f\") )) -lt 900 ]"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  # --- with-caver profile (#247): `docker compose --profile caver up` brings
+  # an evaluation Caver up beside this SquareUP, pre-wired (webhook secret,
+  # notify channel, ticketing destination). `docker compose --profile caver
+  # down` leaves all data (named volumes); add -v to actually delete it.
+  # See docs/SELF-HOSTING.md "Evaluation stack (with-caver profile)".
+  caver-minio:
+    profiles: ["caver"]
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${CAVER_MINIO_ROOT_USER:-caver}
+      MINIO_ROOT_PASSWORD: ${CAVER_MINIO_ROOT_PASSWORD:-caver-minio-change-me}
+    volumes:
+      - caver-minio-data:/data
+    restart: unless-stopped
+
+  caver-minio-init:
+    profiles: ["caver"]
+    image: minio/mc:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until mc alias set caver http://caver-minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+          echo "caver-minio-init: waiting for minio..."; sleep 2
+        done
+        mc mb --ignore-existing caver/caver
+        echo "caver-minio-init: bucket 'caver' ready"
+    environment:
+      MINIO_ROOT_USER: ${CAVER_MINIO_ROOT_USER:-caver}
+      MINIO_ROOT_PASSWORD: ${CAVER_MINIO_ROOT_PASSWORD:-caver-minio-change-me}
+    depends_on:
+      caver-minio:
+        condition: service_started
+    restart: "no"
+
+  # caver-go's own single-box image (deploy/docker/Dockerfile), built from a
+  # sibling checkout by default. No published image exists yet (caver-go
+  # deploy/docker/README.md: "publishing that image is a release step, not
+  # something this script does"), so CAVER_GO_SRC is the supported path; point
+  # CAVER_IMAGE at a published ref instead once one exists to skip the build.
+  caver:
+    profiles: ["caver"]
+    build:
+      context: ${CAVER_GO_SRC:-../caver-go}
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        CAVER_COMMIT: ${CAVER_COMMIT:-unknown}
+    image: ${CAVER_IMAGE:-squareup-eval-caver:local}
+    init: true
+    ports:
+      - "${CAVER_HTTP_PORT:-18088}:18088"
+    environment:
+      CAVER_ANONYMOUS: ${CAVER_ANONYMOUS:-}
+      CAVER_LAKE_S3_ENDPOINT: http://caver-minio:9000
+      CAVER_LAKE_S3_KEY: ${CAVER_MINIO_ROOT_USER:-caver}
+      CAVER_LAKE_S3_SECRET: ${CAVER_MINIO_ROOT_PASSWORD:-caver-minio-change-me}
+      CAVER_LAKE_WAREHOUSE: s3://caver/iceberg
+      CAVER_LAKE_READ_SOURCE: federated
+      # HTTPS by default so CAVER_GATEWAY_CA_PEM_B64 (the app's other
+      # integration point, #245) and the ticketing/webhook wiring below have a
+      # real cert to pin, not plaintext across the compose network.
+      CAVER_TLS_MODE: self-signed
+      CAVER_COOKIE_SECURE: "1"
+    volumes:
+      - caver-run:/var/lib/caver
+    depends_on:
+      caver-minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1:18088/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 420s
+    stop_grace_period: 90s
+    restart: unless-stopped
+
+  # One-shot: waits for Caver's self-signed cert to exist, then writes it
+  # (base64, since a .env cannot carry a multi-line PEM, matching
+  # CAVER_GATEWAY_CA_PEM_B64's existing shape) to the caver-ca volume, which
+  # docker-entrypoint.sh reads on the app's next start, and reads as a plain
+  # PEM on the caver-wire-state volume for caver-wire's own TLS trust.
+  caver-ca-init:
+    profiles: ["caver"]
+    image: ${CAVER_IMAGE:-squareup-eval-caver:local}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for i in $$(seq 1 150); do
+          [ -s /var/lib/caver/tls/cert.pem ] && break
+          echo "caver-ca-init: waiting for caver's cert ($$i)..."; sleep 2
+        done
+        [ -s /var/lib/caver/tls/cert.pem ] || { echo "caver-ca-init: no cert appeared"; exit 1; }
+        base64 -w0 /var/lib/caver/tls/cert.pem > /shared/caver-ca.b64
+        cp /var/lib/caver/tls/cert.pem /shared/caver-ca.pem
+        echo "caver-ca-init: wrote $$(wc -c < /shared/caver-ca.pem) bytes"
+    volumes:
+      - caver-run:/var/lib/caver:ro
+      - caver-ca:/shared
+    depends_on:
+      caver:
+        condition: service_healthy
+    restart: "no"
+
+  # One-shot: enables the SquareUP app-store pack on Caver (caver-go #4387),
+  # mints a fresh SquareUP API key for it, and accepts SquareUP's self-signed
+  # cert. Idempotent past the first successful run; see the script header.
+  caver-wire:
+    profiles: ["caver"]
+    build: .
+    image: ${SQUAREUP_IMAGE:-squareup-self-host:local}
+    command: ["node", "scripts/self-host-wire-caver.mjs"]
+    environment:
+      # Not `:?` here: that fails interpolation for the WHOLE file (every
+      # profile, docker compose parses all services up front), which would
+      # break a plain self-host install with no interest in --profile caver.
+      # scripts/self-host-wire-caver.mjs's own need() gives the same failure,
+      # scoped to when this one-shot actually runs.
+      SQUAREUP_ADMIN_HANDLE: ${SQUAREUP_ADMIN_HANDLE:-admin}
+      SQUAREUP_ADMIN_PASSWORD: ${SQUAREUP_ADMIN_PASSWORD:-}
+      SQUAREUP_CAVER_WEBHOOK_SECRET: ${SQUAREUP_CAVER_WEBHOOK_SECRET:-}
+      SQUAREUP_CAVER_CASE_PROJECT: ${SQUAREUP_CAVER_CASE_PROJECT:-SOC}
+    volumes:
+      - squareup-tls:/app/tls:ro
+      - caver-ca:/shared:ro
+      - caver-run:/var/lib/caver:ro
+      - caver-wire-state:/app/wire-state
+    depends_on:
+      app:
+        condition: service_healthy
+      caver-ca-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+volumes:
+  squareup-db:
+  squareup-tls:
+  squareup-shipper-state:
+  squareup-exports:
+  caver-run:
+  caver-minio-data:
+  caver-ca:
+  caver-wire-state:

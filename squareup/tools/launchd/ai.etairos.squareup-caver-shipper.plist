@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Ships SquareUP's event stream (squareup:event) into Caver squareup_audit
+       every 5 minutes. Lives beside the other collectors on .133. Installed by
+       scripts/install-shipper.sh; the source of truth is this file in the repo.
+
+       NO `cd`, AND AN ABSOLUTE SCRIPT PATH (#353). This job has been exiting 1
+       since 2026-10-05 with "EINTR: interrupted system call, uv_cwd" raised
+       from resolveMainPath, five days of events never shipped and a cursor
+       frozen at 140867. node asks for the cwd in order to resolve a relative
+       main path, and on a loaded box that call can be interrupted, so the
+       script never starts and there is no application log to read because no
+       application ran. path.resolve() skips process.cwd() entirely when the
+       path it is given is already absolute, so there is nothing left to
+       interrupt. WorkingDirectory does the chdir launchd's own way, before
+       node, for the secrets CLI's benefit rather than node's. #353 still owns
+       confirming the cursor resumes and deciding what to do about the load
+       that interrupted the call in the first place.
+       SYNC FIRST, AND `;` NOT `&&` (SQ-1737, #381). This clone is what runs, and
+       nothing used to pull it: it sat 62 commits behind main and #361 never ran.
+       scripts/sync-clone.sh fast-forwards it first (ff-only, main only, clean tree
+       only, npm ci when the lockfile moved) and always exits 0, so a sync that
+       cannot happen never stops the shipper.
+       A DEPLOY CLONE OUTSIDE ~/Documents (SQ-1737, #383). macOS refuses a
+       launchd-spawned /bin/bash read access under ~/Documents ("Operation not
+       permitted" opening scripts/sync-clone.sh, the getcwd warnings of SQ-1598),
+       so the job runs from ~/.local/share/redeye/redeye_squareup, a clone that
+       scripts/install-shipper.sh creates and that sync-clone.sh keeps on main.
+       The ~/Documents checkout is for people; nothing scheduled runs from it. -->
+  <key>Label</key><string>ai.etairos.squareup-caver-shipper</string>
+  <key>WorkingDirectory</key><string>/Users/mattlucas/.local/share/redeye/redeye_squareup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>/Users/mattlucas/.local/share/openbao/secrets run ai-context --include GH_REDEYE_GIT_FINEGRAINED -- bash /Users/mattlucas/.local/share/redeye/redeye_squareup/scripts/sync-clone.sh; /Users/mattlucas/.local/share/openbao/secrets run redeye_squareup -- node /Users/mattlucas/.local/share/redeye/redeye_squareup/scripts/caver-shipper.mjs</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/tmp/squareup-caver-shipper.out</string>
+  <key>StandardErrorPath</key><string>/tmp/squareup-caver-shipper.err</string>
+</dict>
+</plist>

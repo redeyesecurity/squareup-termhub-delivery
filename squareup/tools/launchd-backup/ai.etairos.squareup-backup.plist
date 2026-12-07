@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Hourly SquareUP backup at minute 30, the workflow's cadence, while Actions
+       is locked (#400). Runs from a deploy clone outside ~/Documents (launchd bash
+       cannot read it). Install: scripts/install-backup-mac.sh. Unload:
+       launchctl bootout gui/$(id -u)/ai.etairos.squareup-backup
+       TEMPORARY, see #401. -->
+  <key>Label</key><string>ai.etairos.squareup-backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/mattlucas/.local/share/redeye/squareup-backup/scripts/backup-mac.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Minute</key><integer>30</integer></dict>
+  <key>StandardOutPath</key><string>/Users/mattlucas/Library/Logs/squareup-backup.log</string>
+  <key>StandardErrorPath</key><string>/Users/mattlucas/Library/Logs/squareup-backup.log</string>
+</dict>
+</plist>

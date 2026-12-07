@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env*.local
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+.netlify/
+
+# Written by `next dev` on every start. The real instructions live in ai-context;
+# a generated CLAUDE.md beside them would only confuse the agents that read it.
+CLAUDE.md

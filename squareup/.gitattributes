@@ -1,0 +1,17 @@
+# Shell scripts are executed by bash on Linux runners, so their line endings are
+# not cosmetic. With a CRLF checkout, bash reads `pipefail\r` as the option name
+# and the script dies with
+#
+#   scripts/netlify-build.sh: line 35: set: pipefail: invalid option name
+#
+# which looks nothing like a line-ending problem and everything like a broken
+# build. Reproduced on a Windows clone with core.autocrlf=true while writing
+# scripts/netlify-build.sh for SQ-808, where the committed blob was LF and the
+# checked-out file was not.
+#
+# SQ-808 cost about a day of no releases on a different exec-time failure, and
+# this repo now runs a shell script inside the netlify build on every deploy.
+# Pinning the ending here means no contributor's local autocrlf setting can
+# reach a runner. ci already catches it after the fact, because a CRLF wrapper
+# makes scripts/netlify-build-check.mjs fail; this stops it happening at all.
+*.sh text eol=lf

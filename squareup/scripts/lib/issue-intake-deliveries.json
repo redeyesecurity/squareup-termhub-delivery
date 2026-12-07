@@ -1,0 +1,34 @@
+{
+  "opened": {
+    "action": "opened",
+    "repository": {
+      "full_name": "redeyesecurity/redeye_squareup",
+      "html_url": "https://github.com/redeyesecurity/redeye_squareup"
+    },
+    "issue": {
+      "number": 326,
+      "title": "A GitHub issue opened in caver-go or caver-collector creates its SquareUP ticket",
+      "html_url": "https://github.com/redeyesecurity/redeye_squareup/issues/326",
+      "state": "open",
+      "closed_at": null,
+      "updated_at": "2026-10-03T02:40:47Z",
+      "body": "Matt, 2026-10-03: 'the rule is github should already have a squareup so either this is stale or dupes or just bad flow'. Audit: 1,116 open caver-go issues and 137 open caver-collector issues have no SquareUP ticket. The caver-go webhook to SquareUP subscribes only to check_suite and pull_request, so nothing creates tickets; agents are supposed to file them by hand and mostly do not. pm-atlas_57 had to import 52 by hand.\n\nBuild in the GitHub webhook route (src/app/api/v1/webhooks/github/route.ts):\n- Handle the issues event. On opened, create a ticket: caver-go goes to CAVER, caver-collector to CC, and the mapping is config, not hard-coded per repo. The title is the issue title. The body links the issue and quotes the first part of its text. external_url and external_ref are set. The done-requirement note comes from the existing createIssue path.\n- Idempotent per repo+issue (external_ref), so a redelivery or a ticket an agent already filed by hand is not doubled. Also match an existing ticket whose body or external_url already links that issue.\n- On closed: if the ticket is open, add a comment linking the close. Do not close the ticket; done-evidence and the sidecar own closing. Reopened: comment.\n- Verify the webhook signature as the existing PR path does.\n- Tests.\nSubscribing the repos' webhooks to the issues event is a separate GitHub settings step after this ships."
+    }
+  },
+  "closed": {
+    "action": "closed",
+    "repository": {
+      "full_name": "redeyesecurity/redeye_squareup",
+      "html_url": "https://github.com/redeyesecurity/redeye_squareup"
+    },
+    "issue": {
+      "number": 321,
+      "title": "Every new ticket carries the done-evidence requirement as a note",
+      "html_url": "https://github.com/redeyesecurity/redeye_squareup/issues/321",
+      "state": "closed",
+      "closed_at": "2026-10-03T00:43:48Z",
+      "updated_at": "2026-10-03T00:43:48Z",
+      "body": "Matt, 2026-10-02 (in session): 'the done evidence requirement should just be a comment added to every open ticket please and then future tickets when making them should have them as a note needed'. The comment is already on all 233 open tickets. For new tickets: when an issue is created (src/lib/model.ts create path, so the API, the UI and the sidecar all get it), append a short done-requirement note to body_markdown unless the body already carries it. Text:\n\n**Done requirement.** This ticket closes on evidence, not on a merge. When the last piece of work lands, post a comment that starts with `[done-evidence]` and names, for each acceptance criterion, the PR and its merge sha (for non-code work, the deliverable and where it lives). File any unfinished remainder as its own ticket first and cite it. The sidecar closes the ticket on that comment.\n\nAlso document it in docs/AGENT-CONDUCT.md. Do not apply it to archive imports."
+    }
+  }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Production deploy poll, every 10 minutes, replacing the disabled deploy.yml (#417, SQ-1815).
+       scripts/deploy-watch.sh keeps its own clone in ~/.local/share/squareup-deploy/repo (launchd
+       bash cannot read ~/Documents), deploys origin/main when production is behind it, and emails
+       matt@redeyesecurity.com on a failed deploy or a lag over 60 minutes. launchd never overlaps a
+       label, so a long deploy skips the next tick.
+       The script path below is the clone outside ~/Documents that the other Mac jobs run from.
+       Install: bash scripts/install-mac-jobs.sh deploy   (explicit only, never in the default set).
+       Unload: launchctl bootout gui/$(id -u)/ai.etairos.squareup-deploy -->
+  <key>Label</key><string>ai.etairos.squareup-deploy</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/mattlucas/.local/share/redeye/squareup-backup/scripts/deploy-watch.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartInterval</key><integer>600</integer>
+  <key>StandardOutPath</key><string>/Users/mattlucas/Library/Logs/squareup-deploy.log</string>
+  <key>StandardErrorPath</key><string>/Users/mattlucas/Library/Logs/squareup-deploy.log</string>
+</dict>
+</plist>

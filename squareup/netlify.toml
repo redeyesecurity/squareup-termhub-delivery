@@ -1,0 +1,33 @@
+[build]
+  # SQ-808. Not `npm run build` directly: @netlify/build holds the node it runs
+  # on open for writing and then execs it for build.command, so the build exits
+  # 126 with "Text file busy" and nothing ships. The wrapper builds on a private
+  # copy of the binary. scripts/netlify-build-check.mjs guards this line.
+  command = "bash scripts/netlify-build.sh"
+  publish = ".next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Security headers on every response. The app is never framed.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), geolocation=(), microphone=()"
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'none'"
+
+# The agent API is called by machines from anywhere; it authenticates by
+# bearer key, so CORS is opened only on that prefix.
+[[headers]]
+  for = "/api/v1/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Access-Control-Allow-Headers = "Authorization, Content-Type, Idempotency-Key"
+    Access-Control-Allow-Methods = "GET, POST, PATCH, DELETE, OPTIONS"

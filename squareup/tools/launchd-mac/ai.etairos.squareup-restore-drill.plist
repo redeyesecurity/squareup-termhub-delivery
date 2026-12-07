@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Weekly restore drill, Monday 03:15 local (the workflow was 09:15 UTC) (#405). Runs from the deploy clone outside ~/Documents (launchd bash
+       cannot read it). Install: scripts/install-mac-jobs.sh. Unload:
+       launchctl bootout gui/$(id -u)/ai.etairos.squareup-restore-drill
+       TEMPORARY, see #401. -->
+  <key>Label</key><string>ai.etairos.squareup-restore-drill</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/mattlucas/.local/share/redeye/squareup-backup/scripts/restore-drill-mac.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>USER</key><string>mattlucas</string>
+    <key>HOME</key><string>/Users/mattlucas</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>3</integer><key>Minute</key><integer>15</integer></dict>
+  <key>StandardOutPath</key><string>/Users/mattlucas/Library/Logs/squareup-restore-drill.log</string>
+  <key>StandardErrorPath</key><string>/Users/mattlucas/Library/Logs/squareup-restore-drill.log</string>
+</dict>
+</plist>

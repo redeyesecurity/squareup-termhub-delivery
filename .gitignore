@@ -1,0 +1,5 @@
+node_modules/
+.env
+.hub-token
+*.log
+.DS_Store

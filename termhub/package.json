@@ -1,0 +1,16 @@
+{
+  "name": "etairos-termhub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal terminal command-center: on-demand PTY sessions as tabs, chat-style stdin + live output, REST/WS API to drive them. Localhost + Cloudflare-tunnel for phone.",
+  "scripts": {
+    "start": "node server.mjs",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0",
+    "node-pty": "^1.0.0"
+  }
+}

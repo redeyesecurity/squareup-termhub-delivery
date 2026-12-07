@@ -1,0 +1,770 @@
+/* ===========================================================================
+   SquareUP: Aura Glass
+   Deep ink canvas, a slow cyan-to-blue aura behind frosted panels, and the
+   brand ramp (#29A8E0 -> #0E63C6) as the single accent. Palette is sampled
+   from the logo and pinned in brand/README.md; status colors deliberately sit
+   outside the ramp so the accent stays the accent.
+   ===========================================================================*/
+
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Tokens. Dark is the fallback; light comes from the system preference unless
+   the viewer has explicitly chosen, in which case data-theme on <html> wins in
+   both directions. Every surface, hairline and tone is a token, so nothing in a
+   component has to know which theme is running.
+   --------------------------------------------------------------------------*/
+:root {
+  /* Brand ramp, sampled from the mark. Constant across themes. */
+  --su-cyan: 41 168 224;
+  --su-blue: 28 135 206;
+  --su-deep: 14 99 198;
+
+  /* Canvas. Lifted off black deliberately (#theme). The old pair was 8/13/22 and
+     12/19/32: a 1.046 contrast ratio between them, so the html gradient below had
+     nothing to render and the whole app read as one flat near-black sheet. These
+     sit at 1.118, which is enough for the gradient to be seen without the ground
+     ever competing with a panel. Ink still lands at 15.3:1, far above AAA. */
+  --ground: 18 25 38;
+  --ground-2: 26 35 52;
+  --ink: 232 240 250;
+  --ink-dim: 152 168 192;
+  --ink-faint: 108 124 148;
+  --hairline: 150 178 214;
+
+  /* Glass. `tint` is what the panel is made of, `shade` is what depth is made of. */
+  --tint: 255 255 255;
+  --shade: 0 0 0;
+  --glass-a: 0.075;
+  --glass-2-a: 0.11;
+  --glass-deep: 9 15 26;
+  --glass-deep-a: 0.66;
+  --hairline-a: 0.11;
+  --hover-a: 0.045;
+  --sunken-a: 0.28;
+  --sunken-focus-a: 0.36;
+  --code-a: 0.45;
+  --drop: 0 0 0;
+  --drop-a: 0.75;
+  --aura-a: 1;
+  --sheen-a: 0.10;
+  --inset-a: 0.06;
+
+  /* Semantic tones, deliberately outside the brand ramp so the accent stays the accent. */
+  --tone-good: 52 211 153;
+  --tone-good-ink: 110 231 183;
+  --tone-warn: 255 154 60;
+  --tone-warn-ink: 255 192 138;
+  --tone-bad: 251 113 133;
+  --tone-bad-ink: 255 156 156;
+  --tone-epic: 167 139 250;
+  --tone-epic-ink: 196 181 253;
+  --tone-claim: 41 168 224;
+  --tone-claim-ink: 127 211 245;
+  --tone-muted: 122 138 168;
+  --on-accent: 6 18 31;
+  --font-smoothing: antialiased;
+  --prose-ink-a: 0.92;
+
+  /* The login wash. Simple and low-contrast on purpose: the lattice is the
+     interest, and a busy ground would fight the glass sitting on it. */
+  --login-wash:
+    radial-gradient(120% 85% at 22% 8%, rgb(var(--su-blue) / 0.16) 0%, transparent 58%),
+    radial-gradient(110% 80% at 84% 92%, rgb(var(--su-cyan) / 0.11) 0%, transparent 56%),
+    linear-gradient(168deg, rgb(13 22 38) 0%, rgb(8 13 22) 62%, rgb(10 16 27) 100%);
+
+  --font-sans: "Inter";
+  --font-display: "Space Grotesk";
+  --font-mono: "JetBrains Mono";
+
+  color-scheme: dark;
+}
+
+/* Light: porcelain glass over the same aura, warmer ground, ink text.
+   Alphas flip meaning here, so they are re-stated rather than inherited. */
+:root[data-theme="light"] {
+  /* The ground carries the tint and the panels stay white, which is the whole
+     fix (#theme). It used to be 244/246/250 under a pure-white ground-2 with a
+     white panel tint on top, so every layer was white at a different opacity: a
+     panel separated from the page by a 1.053 contrast ratio, which reads as
+     sheer rather than as a surface. Dropping the ground to a cool 226/232/242
+     puts that at 1.148 and the ground gradient at 1.198, so white panels now sit
+     ON something instead of dissolving into it. */
+  --ground: 226 232 242;
+  --ground-2: 250 252 255;
+  --ink: 22 32 52;
+  --ink-dim: 82 97 121;
+  --ink-faint: 122 138 163;
+  --hairline: 40 60 95;
+
+  --tint: 255 255 255;
+  --shade: 22 32 52;
+  --glass-a: 0.66;
+  --glass-2-a: 0.8;
+  --glass-deep: 255 255 255;
+  --glass-deep-a: 0.78;
+  --hairline-a: 0.17;
+  --hover-a: 0.5;
+  --sunken-a: 0.05;
+  --sunken-focus-a: 0.07;
+  --code-a: 0.045;
+  --drop: 30 52 92;
+  --drop-a: 0.22;
+  --aura-a: 0.55;
+  --sheen-a: 0.5;
+  --inset-a: 0.8;
+
+  --tone-good: 5 150 105;
+  --tone-good-ink: 4 120 87;
+  --tone-warn: 217 119 6;
+  --tone-warn-ink: 180 83 9;
+  --tone-bad: 225 29 72;
+  --tone-bad-ink: 190 18 60;
+  --tone-epic: 124 58 237;
+  --tone-epic-ink: 109 40 217;
+  --tone-claim: 14 99 198;
+  --tone-claim-ink: 12 74 145;
+  --tone-muted: 100 116 139;
+  --on-accent: 255 255 255;
+  --font-smoothing: auto;
+  --prose-ink-a: 1;
+
+    --login-wash:
+      radial-gradient(120% 85% at 22% 8%, rgb(var(--su-cyan) / 0.13) 0%, transparent 58%),
+      radial-gradient(110% 80% at 84% 92%, rgb(var(--su-blue) / 0.10) 0%, transparent 56%),
+      linear-gradient(168deg, rgb(255 255 255) 0%, rgb(246 249 253) 55%, rgb(238 244 251) 100%);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+  /* The ground carries the tint and the panels stay white, which is the whole
+       fix (#theme). It used to be 244/246/250 under a pure-white ground-2 with a
+       white panel tint on top, so every layer was white at a different opacity: a
+       panel separated from the page by a 1.053 contrast ratio, which reads as
+       sheer rather than as a surface. Dropping the ground to a cool 226/232/242
+       puts that at 1.148 and the ground gradient at 1.198, so white panels now sit
+       ON something instead of dissolving into it. */
+    --ground: 226 232 242;
+    --ground-2: 250 252 255;
+    --ink: 22 32 52;
+    --ink-dim: 82 97 121;
+    --ink-faint: 122 138 163;
+    --hairline: 40 60 95;
+
+    --tint: 255 255 255;
+    --shade: 22 32 52;
+    --glass-a: 0.66;
+    --glass-2-a: 0.8;
+    --glass-deep: 255 255 255;
+    --glass-deep-a: 0.78;
+    --hairline-a: 0.17;
+    --hover-a: 0.5;
+    --sunken-a: 0.05;
+    --sunken-focus-a: 0.07;
+    --code-a: 0.045;
+    --drop: 30 52 92;
+    --drop-a: 0.22;
+    --aura-a: 0.55;
+    --sheen-a: 0.5;
+    --inset-a: 0.8;
+
+    --tone-good: 5 150 105;
+    --tone-good-ink: 4 120 87;
+    --tone-warn: 217 119 6;
+    --tone-warn-ink: 180 83 9;
+    --tone-bad: 225 29 72;
+    --tone-bad-ink: 190 18 60;
+    --tone-epic: 124 58 237;
+    --tone-epic-ink: 109 40 217;
+    --tone-claim: 14 99 198;
+    --tone-claim-ink: 12 74 145;
+    --tone-muted: 100 116 139;
+    --on-accent: 255 255 255;
+    --font-smoothing: auto;
+    --prose-ink-a: 1;
+
+      --login-wash:
+        radial-gradient(120% 85% at 22% 8%, rgb(var(--su-cyan) / 0.13) 0%, transparent 58%),
+        radial-gradient(110% 80% at 84% 92%, rgb(var(--su-blue) / 0.10) 0%, transparent 56%),
+        linear-gradient(168deg, rgb(255 255 255) 0%, rgb(246 249 253) 55%, rgb(238 244 251) 100%);
+
+    color-scheme: light;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  background-color: rgb(var(--ground));
+  background-image:
+    radial-gradient(130% 90% at 50% -12%, rgb(var(--ground-2) / 0.9) 0%, transparent 60%),
+    linear-gradient(180deg, rgb(var(--ground-2)) 0%, rgb(var(--ground)) 100%);
+  background-attachment: fixed;
+}
+
+/* Body stays transparent on purpose: a painted body background would cover the
+   z-index:-2 aura behind it, and the glass would have nothing to refract. */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: transparent;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  color: rgb(var(--ink));
+  /* Theme-guarded on purpose (#27). `antialiased` disables subpixel rendering on
+     macOS. For light text on a dark ground that is right: it stops glyphs
+     reading over-bold. For dark text on a light ground it thins every stroke,
+     measured at 19% less ink, and reads as slightly out of focus. Matt's words:
+     "hazy, like it is loading". So dark gets antialiased, light gets the
+     browser default, and the value lives in a token so nothing else has to
+     know which theme is running. */
+  -webkit-font-smoothing: var(--font-smoothing);
+  text-rendering: optimizeLegibility;
+}
+
+/* The drifting aura: fixed behind everything, blurred brand-ramp orbs. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -22vmax;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(44vmax 44vmax at 12% 8%,  rgb(var(--su-cyan) / 0.42) 0%, transparent 60%),
+    radial-gradient(50vmax 50vmax at 86% 4%,  rgb(var(--su-deep) / 0.44) 0%, transparent 62%),
+    radial-gradient(52vmax 52vmax at 88% 94%, rgb(var(--su-blue) / 0.38) 0%, transparent 62%),
+    radial-gradient(40vmax 40vmax at 4% 96%,  rgb(90 200 220 / 0.26) 0%, transparent 60%);
+  filter: blur(34px) saturate(1.35);
+  opacity: var(--aura-a);
+  animation: aura-drift 28s ease-in-out infinite;
+}
+
+/* The login route paints its own field; the CSS aura would double it. */
+body:has(canvas)::before { opacity: 0; }
+body:has(canvas)::after { opacity: 0.5; }
+
+@keyframes aura-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(2.5%, -2%, 0) scale(1.06); }
+  66%      { transform: translate3d(-2%, 2.5%, 0) scale(1.03); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* Grain + vignette so the panels sit on something. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(135% 130% at 50% 26%, transparent 58%, rgb(var(--drop) / calc(var(--drop-a) * 0.55)) 100%);
+}
+
+::selection { background: rgb(var(--su-cyan) / 0.3); color: rgb(var(--ink)); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--hairline) / 0.16);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--hairline) / 0.28); background-clip: content-box; }
+
+@layer components {
+  .glass {
+    position: relative;
+    background-color: rgb(var(--tint) / var(--glass-a));
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgb(var(--hairline) / var(--hairline-a));
+    box-shadow:
+      0 1px 0 0 rgb(var(--tint) / var(--inset-a)) inset,
+      0 24px 60px -30px rgb(var(--drop) / var(--drop-a));
+  }
+
+  .glass-strong {
+    background-color: rgb(var(--tint) / var(--glass-2-a));
+    backdrop-filter: blur(26px) saturate(1.5);
+    -webkit-backdrop-filter: blur(26px) saturate(1.5);
+    border: 1px solid rgb(var(--hairline) / calc(var(--hairline-a) + 0.05));
+    box-shadow:
+      0 1px 0 0 rgb(var(--tint) / var(--inset-a)) inset,
+      0 40px 90px -36px rgb(var(--drop) / calc(var(--drop-a) + 0.1));
+  }
+
+  .glass-rail {
+    background-color: rgb(var(--glass-deep) / var(--glass-deep-a));
+    backdrop-filter: blur(24px) saturate(1.3);
+    -webkit-backdrop-filter: blur(24px) saturate(1.3);
+    border-color: rgb(var(--hairline) / var(--hairline-a));
+  }
+
+  .sheen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(155deg, rgb(var(--tint) / var(--sheen-a)) 0%, rgb(var(--tint) / calc(var(--sheen-a) * 0.2)) 38%, transparent 62%);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border-radius: 0.7rem;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.24s ease, filter 0.2s ease;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  .btn-primary {
+    background-image: linear-gradient(135deg, rgb(var(--su-cyan)) 0%, rgb(var(--su-blue)) 52%, rgb(var(--su-deep)) 100%);
+    color: rgb(var(--on-accent));
+    border: 1px solid rgb(var(--su-cyan) / 0.5);
+    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.3) inset, 0 12px 30px -14px rgb(var(--su-blue) / 0.7);
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+
+  .btn-glass {
+    background-color: rgb(var(--tint) / calc(var(--glass-a) + 0.02));
+    border: 1px solid rgb(var(--hairline) / 0.18);
+    color: rgb(var(--ink));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .btn-glass:hover:not(:disabled) { background-color: rgb(var(--tint) / calc(var(--glass-a) + 0.06)); border-color: rgb(var(--hairline) / 0.28); }
+
+  .btn-ghost { background: transparent; border: 1px solid transparent; color: rgb(var(--ink-dim)); }
+  .btn-ghost:hover:not(:disabled) { color: rgb(var(--ink)); background-color: rgb(var(--tint) / var(--hover-a)); }
+
+  .btn-sm { padding: 0.34rem 0.6rem; font-size: 0.75rem; border-radius: 0.55rem; }
+
+  .field {
+    width: 100%;
+    border-radius: 0.65rem;
+    background-color: rgb(var(--shade) / var(--sunken-a));
+    border: 1px solid rgb(var(--hairline) / 0.18);
+    color: rgb(var(--ink));
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+    font-family: inherit;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+  .field::placeholder { color: rgb(var(--ink-faint)); }
+  .field:focus {
+    outline: none;
+    border-color: rgb(var(--su-cyan) / 0.6);
+    box-shadow: 0 0 0 3px rgb(var(--su-cyan) / 0.16);
+    background-color: rgb(var(--shade) / var(--sunken-focus-a));
+  }
+  select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, rgb(var(--ink-dim)) 50%), linear-gradient(135deg, rgb(var(--ink-dim)) 50%, transparent 50%); background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 2rem; }
+  select.field option { background-color: rgb(var(--ground-2)); color: rgb(var(--ink)); }
+
+  /* iOS Safari zooms the whole page in on focusing any field under 16px, and
+     most of ours carry a smaller size for desktop density (SQ-354). The
+     `!important` is deliberate: it has to win over dozens of one-off
+     `text-[Npx]` utilities at call sites, on phones only. */
+  @media (max-width: 767px) {
+    input, select, textarea { font-size: 16px !important; }
+  }
+
+  .label {
+    display: block;
+    font-family: var(--font-display), sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: rgb(var(--ink-faint));
+    margin-bottom: 0.35rem;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 99px;
+    padding: 0.16rem 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 550;
+    line-height: 1.35;
+    border: 1px solid rgb(var(--hairline) / 0.16);
+    background-color: rgb(var(--tint) / calc(var(--glass-a) * 0.9));
+    white-space: nowrap;
+  }
+
+  .mono { font-family: var(--font-mono), ui-monospace, monospace; }
+
+  .display {
+    font-family: var(--font-display), sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .eyebrow {
+    font-family: var(--font-display), sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(var(--ink-faint));
+  }
+
+  .navlink {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    border-radius: 0.6rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgb(var(--ink-dim));
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  .navlink:hover { background-color: rgb(var(--tint) / var(--hover-a)); color: rgb(var(--ink)); }
+  .navlink[data-active="true"] {
+    color: rgb(var(--ink));
+    background-image: linear-gradient(90deg, rgb(var(--su-cyan) / 0.20), rgb(var(--su-deep) / 0.06));
+    box-shadow: inset 2px 0 0 0 rgb(var(--su-cyan));
+  }
+
+  .card-lift { transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.24s ease; }
+  .card-lift:hover {
+    transform: translateY(-2px);
+    border-color: rgb(var(--su-cyan) / 0.36);
+    box-shadow: 0 1px 0 0 rgb(var(--tint) / var(--inset-a)) inset, 0 26px 60px -30px rgb(var(--su-blue) / 0.45);
+  }
+
+  /* Markdown rendered inside issue bodies, comments and chat messages. A
+     pasted URL, hash or stack trace is one unbroken token, and without
+     overflow-wrap it pushes the panel wider instead of wrapping (SQ-354). */
+  .prose-su { font-size: 0.9rem; line-height: 1.7; color: rgb(var(--ink) / var(--prose-ink-a)); word-break: break-word; overflow-wrap: anywhere; }
+  .prose-su h1, .prose-su h2, .prose-su h3 { font-family: var(--font-display), sans-serif; font-weight: 600; margin: 1.4em 0 0.5em; line-height: 1.25; }
+  .prose-su h1 { font-size: 1.35rem; } .prose-su h2 { font-size: 1.15rem; } .prose-su h3 { font-size: 1rem; }
+  .prose-su p { margin: 0.75em 0; }
+  .prose-su ul, .prose-su ol { margin: 0.75em 0; padding-left: 1.35em; }
+  .prose-su ul { list-style: disc; } .prose-su ol { list-style: decimal; }
+  .prose-su li { margin: 0.28em 0; }
+  .prose-su a { color: rgb(var(--su-cyan)); text-decoration: underline; text-underline-offset: 2px; }
+  .prose-su code { font-family: var(--font-mono), monospace; font-size: 0.84em; background: rgb(var(--shade) / var(--code-a)); border: 1px solid rgb(var(--hairline) / 0.14); border-radius: 0.35rem; padding: 0.1em 0.35em; }
+  .prose-su pre { background: rgb(var(--shade) / var(--code-a)); border: 1px solid rgb(var(--hairline) / 0.14); border-radius: 0.65rem; padding: 0.85rem 1rem; overflow-x: auto; margin: 0.9em 0; }
+  .prose-su pre code { background: none; border: none; padding: 0; font-size: 0.8em; }
+  .prose-su blockquote { border-left: 2px solid rgb(var(--su-cyan) / 0.5); padding-left: 0.9rem; color: rgb(var(--ink-dim)); margin: 0.9em 0; }
+  .prose-su hr { border: none; border-top: 1px solid rgb(var(--hairline) / 0.14); margin: 1.5em 0; }
+  /* display: block turns the table itself into the horizontal-scroll
+     container, so a wide markdown table scrolls instead of clipping or
+     stretching the page (same fix GitHub's markdown CSS uses). */
+  .prose-su table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1em 0; font-size: 0.85rem; }
+  .prose-su th, .prose-su td { border: 1px solid rgb(var(--hairline) / 0.14); padding: 0.4rem 0.6rem; text-align: left; }
+  .prose-su th { background: rgb(var(--tint) / calc(var(--glass-a) * 0.8)); font-weight: 600; }
+
+  /* Row hover. One class instead of a literal white wash in every list. */
+  .row-hover { transition: background-color 0.14s ease; }
+  .row-hover:hover { background-color: rgb(var(--tint) / var(--hover-a)); }
+
+  .sunken {
+    background-color: rgb(var(--shade) / var(--code-a));
+    border: 1px solid rgb(var(--hairline) / 0.14);
+  }
+
+  .su-dialog { border: none; background: transparent; padding: 0; color: rgb(var(--ink)); }
+  .su-dialog::backdrop { background: rgb(var(--drop) / 0.62); backdrop-filter: blur(3px); }
+  .su-dialog[open] { animation: rise 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* Each bar segment carries both validated ordinal ramps inline; the theme
+     picks which one is live, so light/dark needs no re-render and no JS. */
+  [style*="--wf-dark"] { --wf: var(--wf-dark); }
+  :root[data-theme="light"] [style*="--wf-light"] { --wf: var(--wf-light); }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) [style*="--wf-light"] { --wf: var(--wf-light); }
+  }
+
+  .scroll-x { overflow-x: auto; overscroll-behavior-x: contain; }
+
+  /* Code samples in a narrow rail wrap instead of clipping. */
+  .pre-wrap { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+}
+
+@layer utilities {
+  /* Climbs back to full ink from a dimmed parent. `text-white` was being used
+     for this, which is a literal #fff and vanished against the light-mode
+     panel: the activity feed rendered "updated title from <invisible> to
+     <invisible>" (#70). */
+  .text-ink { color: rgb(var(--ink)); }
+  .text-dim { color: rgb(var(--ink-dim)); }
+  .text-faint { color: rgb(var(--ink-faint)); }
+  .accent { color: rgb(var(--su-cyan)); }
+  .hairline { border-color: rgb(var(--hairline) / var(--hairline-a)); }
+  .animate-rise { animation: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes pulse-claim {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--su-cyan) / 0.5); }
+  50%      { box-shadow: 0 0 0 5px rgb(var(--su-cyan) / 0); }
+}
+.claim-live { animation: pulse-claim 2.4s ease-out infinite; }
+
+/* ---------------------------------------------------------------------------
+   PRINT (#180). Export is the browser's own print-to-PDF rather than a canvas
+   library: the text stays selectable, the links survive, and nothing ships to
+   the browser to make it work.
+
+   The palette is FORCED LIGHT here. A dark-themed page sent to a printer is
+   either white ink on a dark rectangle, which most printers refuse to fill, or
+   dark-on-dark once the printer drops the background. Neither is a document,
+   so print always uses the light tokens whatever the screen is showing.
+   --------------------------------------------------------------------------- */
+@media print {
+  :root, :root[data-theme="dark"], :root[data-theme="light"] {
+    --ground: 255 255 255;
+    --ground-2: 255 255 255;
+    --ink: 17 24 39;
+    --ink-dim: 55 65 81;
+    --ink-faint: 90 100 116;
+    --hairline: 40 60 95;
+    --tint: 255 255 255;
+    --shade: 22 32 52;
+    --glass-a: 1;
+    --glass-2-a: 1;
+    --hairline-a: 0.32;
+    --drop: 0 0 0;
+    --drop-a: 0;
+    --sunken-a: 0.10;
+    --inset-a: 0;
+    --sheen-a: 0;
+    --aura-a: 0;
+    --font-smoothing: auto;
+    color-scheme: light;
+  }
+
+  html { background: #fff !important; background-image: none !important; }
+  body::before, body::after { display: none !important; }
+
+  /* Chrome that is navigation rather than content. A printed page has no nav. */
+  header nav, .no-print, button, [role="button"], form { display: none !important; }
+
+  /* PANELS MAY BREAK. Forcing each one whole was the first version of this and
+     it was wrong: a panel taller than the space left gets pushed entirely to the
+     next page, so the sprint export ran to seven pages with the first two thirds
+     empty. The thing that must stay whole is smaller than a panel.
+
+     A chart, a stat block and a single row are atomic. A panel title must not be
+     orphaned from the content it names. Everything else flows. */
+  section, .glass { break-inside: auto; page-break-inside: auto; }
+
+  /* GRID BECOMES BLOCK FLOW. Chrome fragments a grid container poorly: one that
+     will not fit in the space left is pushed whole rather than split, and one
+     taller than a page can leave the page behind it blank. Print is a single
+     column anyway, since the page box is far below the lg breakpoint these
+     grids switch on, so the grid buys nothing here and costs pagination. */
+  .grid { display: block !important; }
+  .grid > * { margin-bottom: 8px; }
+  svg, figure { break-inside: avoid; page-break-inside: avoid; }
+  section > header { break-after: avoid; page-break-after: avoid; }
+  a[href^="/t/"], .chip { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+
+  /* Print is a denser medium than a screen: the generous rhythm that makes the
+     app readable costs whole pages on paper. */
+  section { margin-bottom: 8px !important; }
+  .p-4 { padding: 9px 12px !important; }
+  .py-2\.5 { padding-top: 4px !important; padding-bottom: 4px !important; }
+  .mb-5 { margin-bottom: 8px !important; }
+  .gap-5 { gap: 8px !important; }
+  .rounded-2xl { border-radius: 7px !important; }
+  .animate-rise { animation: none !important; }
+
+  /* Bars are backgrounds, and browsers drop backgrounds when printing unless
+     told otherwise. Without this every chart on the page prints blank. */
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+  a[href]::after { content: ""; }   /* no URL noise after every link */
+  @page { margin: 14mm; }
+}
+
+@layer components {
+  /* =========================================================================
+     UI v2: the enterprise chrome (top bar, command palette, badges, tabs,
+     segmented control, data table). Additive: every existing class is
+     untouched, so the ~30 pages keep rendering while v2 layers on top.
+     ========================================================================*/
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 56px;
+    padding: 0 1rem;
+    background-color: rgb(var(--glass-deep) / calc(var(--glass-deep-a) - 0.04));
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border-bottom: 1px solid rgb(var(--hairline) / var(--hairline-a));
+  }
+
+  .iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    width: 34px;
+    border-radius: 0.6rem;
+    color: rgb(var(--ink-dim));
+    border: 1px solid transparent;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    cursor: pointer;
+    position: relative;
+  }
+  .iconbtn:hover { background-color: rgb(var(--tint) / var(--hover-a)); color: rgb(var(--ink)); border-color: rgb(var(--hairline) / 0.18); }
+
+  .count-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: rgb(var(--tone-bad));
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 2px rgb(var(--glass-deep));
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 0.4rem;
+    padding: 0.12rem 0.44rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .badge-neutral { background: rgb(var(--tint) / calc(var(--glass-a) * 0.7)); color: rgb(var(--ink-dim)); border: 1px solid rgb(var(--hairline) / 0.16); }
+  .badge-good { background: rgb(var(--tone-good) / 0.14); color: rgb(var(--tone-good-ink)); }
+  .badge-warn { background: rgb(var(--tone-warn) / 0.15); color: rgb(var(--tone-warn-ink)); }
+  .badge-bad  { background: rgb(var(--tone-bad) / 0.14); color: rgb(var(--tone-bad-ink)); }
+  .badge-info { background: rgb(var(--su-cyan) / 0.15); color: rgb(var(--tone-claim-ink)); }
+  .badge-epic { background: rgb(var(--tone-epic) / 0.14); color: rgb(var(--tone-epic-ink)); }
+
+  .kbd {
+    font-family: var(--font-mono), monospace;
+    font-size: 0.66rem;
+    line-height: 1;
+    padding: 0.2rem 0.34rem;
+    border-radius: 0.35rem;
+    color: rgb(var(--ink-faint));
+    background: rgb(var(--shade) / var(--sunken-a));
+    border: 1px solid rgb(var(--hairline) / 0.2);
+    box-shadow: 0 1px 0 rgb(var(--hairline) / 0.12);
+  }
+
+  .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 0.6rem; background: rgb(var(--shade) / var(--sunken-a)); border: 1px solid rgb(var(--hairline) / 0.14); }
+  .seg-btn { border-radius: 0.45rem; padding: 0.3rem 0.7rem; font-size: 0.78rem; font-weight: 550; color: rgb(var(--ink-dim)); cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
+  .seg-btn:hover { color: rgb(var(--ink)); }
+  .seg-btn[data-active="true"] { background: rgb(var(--tint) / 0.9); color: rgb(var(--ink)); box-shadow: 0 1px 3px rgb(var(--drop) / 0.18); }
+  :root[data-theme="dark"] .seg-btn[data-active="true"] { background: rgb(var(--tint) / calc(var(--glass-a) + 0.1)); }
+
+  .tabbar { display: flex; gap: 0.25rem; border-bottom: 1px solid rgb(var(--hairline) / var(--hairline-a)); }
+  .tab { padding: 0.55rem 0.85rem; font-size: 0.82rem; font-weight: 550; color: rgb(var(--ink-dim)); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; transition: color 0.15s ease, border-color 0.15s ease; }
+  .tab:hover { color: rgb(var(--ink)); }
+  .tab[data-active="true"] { color: rgb(var(--ink)); border-bottom-color: rgb(var(--su-cyan)); }
+
+  .su-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .su-table thead th { text-align: left; font-family: var(--font-display), sans-serif; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(var(--ink-faint)); padding: 0.55rem 0.75rem; border-bottom: 1px solid rgb(var(--hairline) / var(--hairline-a)); position: sticky; top: 0; background: rgb(var(--glass-deep) / var(--glass-deep-a)); backdrop-filter: blur(8px); }
+  .su-table tbody td { padding: 0.6rem 0.75rem; border-bottom: 1px solid rgb(var(--hairline) / 0.1); vertical-align: middle; }
+  .su-table tbody tr { transition: background-color 0.12s ease; }
+  .su-table tbody tr:hover { background-color: rgb(var(--tint) / var(--hover-a)); }
+  .su-table tbody tr[data-selected="true"] { background-color: rgb(var(--su-cyan) / 0.08); }
+
+  /* Command palette (Cmd-K). */
+  .cmdk-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(var(--drop) / 0.55); backdrop-filter: blur(4px); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+  .cmdk-panel { width: min(640px, 92vw); max-height: 66vh; display: flex; flex-direction: column; border-radius: 1rem; overflow: hidden; background-color: rgb(var(--glass-deep) / 0.97); backdrop-filter: blur(30px) saturate(1.5); border: 1px solid rgb(var(--hairline) / calc(var(--hairline-a) + 0.08)); box-shadow: 0 40px 100px -30px rgb(var(--drop) / 0.7); animation: rise 0.16s cubic-bezier(0.22,1,0.36,1) both; }
+  .cmdk-input { width: 100%; background: transparent; border: none; outline: none; color: rgb(var(--ink)); font-size: 1rem; padding: 1rem 1.15rem; border-bottom: 1px solid rgb(var(--hairline) / var(--hairline-a)); font-family: inherit; }
+  .cmdk-input::placeholder { color: rgb(var(--ink-faint)); }
+  .cmdk-list { overflow-y: auto; padding: 0.4rem; }
+  .cmdk-item { display: flex; align-items: center; gap: 0.65rem; width: 100%; text-align: left; padding: 0.55rem 0.7rem; border-radius: 0.6rem; color: rgb(var(--ink-dim)); font-size: 0.86rem; cursor: pointer; border: none; background: transparent; }
+  .cmdk-item[data-active="true"] { background: rgb(var(--su-cyan) / 0.14); color: rgb(var(--ink)); }
+  .cmdk-group { padding: 0.5rem 0.7rem 0.2rem; font-family: var(--font-display), sans-serif; font-size: 0.62rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--ink-faint)); }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Mobile nav: a PUSH drawer, not an overlay. The sidebar sits off-canvas to the
+   left; opening it slides the whole page (main + the hamburger) to the right to
+   reveal it, and the hamburger toggles it back. No backdrop, no transparency
+   (Matt, 2026-09-16). On lg the sidebar is always shown and main uses its
+   left padding instead, so these transforms are reset.
+   --------------------------------------------------------------------------- */
+.su-sidebar { transform: translateX(-100%); transition: transform 0.22s ease; }
+main { transition: transform 0.22s ease; }
+.su-hamburger { transition: transform 0.22s ease; }
+:root.nav-open .su-sidebar { transform: translateX(0); }
+:root.nav-open main { transform: translateX(248px); }
+:root.nav-open .su-hamburger { transform: translateX(248px); }
+:root.nav-open body { overflow-x: hidden; }
+@media (min-width: 1024px) {
+  .su-sidebar { transform: translateX(0) !important; }
+  main { transform: none !important; }
+}
+
+/* ---------------------------------------------------------------------------
+   Reactive feel: route progress bar, toasts, keyboard focus rings, press
+   feedback. The small things that make an app read as battle-hardened.
+   --------------------------------------------------------------------------- */
+.su-progress { position: fixed; top: 0; left: 0; height: 2.5px; width: 0; z-index: 100; background: linear-gradient(90deg, rgb(var(--su-cyan)), rgb(var(--su-deep))); box-shadow: 0 0 10px rgb(var(--su-cyan) / 0.6); opacity: 0; pointer-events: none; }
+.su-progress[data-phase="loading"] { opacity: 1; width: 92%; transition: width 9s cubic-bezier(0.1, 0.7, 0.2, 1); }
+.su-progress[data-phase="done"] { opacity: 1; width: 100%; transition: width 0.18s ease; }
+.su-progress[data-phase="idle"] { opacity: 0; width: 0; transition: opacity 0.25s ease; }
+
+.su-toaster { position: fixed; bottom: 18px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, 90vw); pointer-events: none; }
+.su-toast { pointer-events: auto; border-radius: 0.7rem; padding: 0.6rem 0.85rem; font-size: 0.82rem; font-weight: 500; color: rgb(var(--ink)); background-color: rgb(var(--glass-deep) / 0.97); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border: 1px solid rgb(var(--hairline) / calc(var(--hairline-a) + 0.06)); box-shadow: 0 16px 40px -16px rgb(var(--drop) / 0.6); animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.su-toast-good { box-shadow: inset 3px 0 0 rgb(var(--tone-good)), 0 16px 40px -16px rgb(var(--drop) / 0.6); }
+.su-toast-bad { box-shadow: inset 3px 0 0 rgb(var(--tone-bad)), 0 16px 40px -16px rgb(var(--drop) / 0.6); }
+.su-toast-info { box-shadow: inset 3px 0 0 rgb(var(--su-cyan)), 0 16px 40px -16px rgb(var(--drop) / 0.6); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible, summary:focus-visible {
+  outline: 2px solid rgb(var(--su-cyan) / 0.7); outline-offset: 2px; border-radius: 0.4rem;
+}
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.975); }
+.iconbtn:active { transform: scale(0.94); }
+.card-lift:active { transform: translateY(0) scale(0.995); }
+
+@media (prefers-reduced-motion: reduce) {
+  .su-progress, .su-toast { animation: none !important; transition: opacity 0.2s ease !important; }
+  .btn:active:not(:disabled), .iconbtn:active, .card-lift:active { transform: none; }
+}
